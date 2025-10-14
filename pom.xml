@@ -29,7 +29,7 @@
                     <archive>
                         <manifest>
                             <mainClass>
-                                ua.foxminded.dennistarnovecky.producerconsumermultithreading.Main</mainClass>
+                                ua.foxminded.dennistarnovecky.producerconsumermultithreadingwithpoolandlocks.Main</mainClass>
                         </manifest>
                     </archive>
                 </configuration>
