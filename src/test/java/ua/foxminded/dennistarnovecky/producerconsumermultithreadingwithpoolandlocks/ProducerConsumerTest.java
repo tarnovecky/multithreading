@@ -1,35 +1,27 @@
 package ua.foxminded.dennistarnovecky.producerconsumermultithreadingwithpoolandlocks;
 
 import org.junit.jupiter.api.RepeatedTest;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class ProducerConsumerTest {
 
     @RepeatedTest(10)
     void testStorageFinalState() throws InterruptedException {
-        Storage storage = new Storage();
+        Storage storage = new Storage(0, 100);
+        Simulation simulation = new Simulation();
 
-        int producersCount = 10;
-        int consumersCount = 2;
+        int producers = 10;
+        int consumers = 2;
+        int producerIterations = 100;
+        int consumerIterations = 460;
 
-        ExecutorService executor = Executors.newFixedThreadPool(producersCount + consumersCount);
+        simulation.run(producers, consumers, producerIterations, consumerIterations, storage);
 
-        for (int i = 0; i < producersCount; i++) {
-            executor.execute(new Producer(storage));
-        }
+        int finalItems = storage.getItemsNumber();
+        int expected = (producers * producerIterations) - (consumers * consumerIterations);
 
-        for (int i = 0; i < consumersCount; i++) {
-            executor.execute(new Consumer(storage));
-        }
-
-        executor.shutdown();
-        executor.awaitTermination(1, TimeUnit.MINUTES);
-
-        int expected = 80;
-        assertEquals(expected, storage.getItemsNumber(), "Storage should end with 80 items");
+        assertEquals(expected, finalItems,
+                "Expected " + expected + " items in storage, but got " + finalItems);
     }
 }

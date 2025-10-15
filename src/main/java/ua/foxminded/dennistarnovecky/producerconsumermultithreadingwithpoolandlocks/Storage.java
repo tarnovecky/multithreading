@@ -3,26 +3,37 @@ package ua.foxminded.dennistarnovecky.producerconsumermultithreadingwithpoolandl
 import java.util.concurrent.locks.*;
 import java.util.logging.Logger;
 
+/**
+ * Storage class that holds items and manages concurrent access using locks and
+ * conditions.
+ */
 public class Storage {
-
     private static final Logger logger = Logger.getLogger(Storage.class.getName());
 
-    private static final int MIN_VALUE = 0;
-    private static final int MAX_VALUE = 100;
+    private final int minValue;
+    private final int maxValue;
     private int itemsNumber = 0;
+    private boolean finished = false;
 
-    private final Lock lock = new ReentrantLock(); // for conditions
+    private final Lock lock = new ReentrantLock();
     private final Condition notFull = lock.newCondition();
     private final Condition notEmpty = lock.newCondition();
 
-    private final ReadWriteLock rwLock = new ReentrantReadWriteLock(); // for optimized reading
+    public Storage(int minValue, int maxValue) {
+        this.minValue = minValue;
+        this.maxValue = maxValue;
+    }
 
+    /** Adds an item to the storage, waiting if necessary. */
     public void addItem(String threadName) throws InterruptedException {
         lock.lock();
         try {
-            while (itemsNumber >= MAX_VALUE) {
+            while (itemsNumber >= maxValue && !finished) {
                 notFull.await();
             }
+            if (finished)
+                return;
+
             itemsNumber++;
             logger.info(() -> String.format("[%s] Added 1 item → Total: %d", threadName, itemsNumber));
             notEmpty.signalAll();
@@ -31,12 +42,17 @@ public class Storage {
         }
     }
 
+    /** Removes an item from the storage, waiting if necessary. */
     public void removeItem(String threadName) throws InterruptedException {
         lock.lock();
         try {
-            while (itemsNumber <= MIN_VALUE) {
+            while (itemsNumber <= minValue) {
+                if (finished) {
+                    throw new InterruptedException("Storage finished, cannot remove more items");
+                }
                 notEmpty.await();
             }
+
             itemsNumber--;
             logger.info(() -> String.format("[%s] Removed 1 item → Total: %d", threadName, itemsNumber));
             notFull.signalAll();
@@ -45,12 +61,24 @@ public class Storage {
         }
     }
 
+    /** Marks the storage as finished, waking all waiting threads. */
+    public void finish() {
+        lock.lock();
+        try {
+            finished = true;
+            notFull.signalAll();
+            notEmpty.signalAll();
+        } finally {
+            lock.unlock();
+        }
+    }
+    /** Returns the current number of items in the storage. */
     public int getItemsNumber() {
-        rwLock.readLock().lock();
+        lock.lock();
         try {
             return itemsNumber;
         } finally {
-            rwLock.readLock().unlock();
+            lock.unlock();
         }
     }
 }
